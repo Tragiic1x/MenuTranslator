@@ -1,0 +1,161 @@
+:root {
+  --background: #ffffff;
+  --text: #1c211e;
+  --muted: #5b655f;
+  --line: #d9dfdb;
+  --accent: #17603f;
+  --on-accent: #ffffff;
+  --unclear: #8a4b00;
+  --error: #a8201a;
+  color-scheme: light dark;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #151917;
+    --text: #edf1ee;
+    --muted: #a6b1aa;
+    --line: #353d38;
+    --accent: #7fd3a8;
+    --on-accent: #0d2118;
+    --unclear: #f0b46a;
+    --error: #ff9c94;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+}
+
+main {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+}
+
+h2 {
+  margin-top: 2rem;
+  font-size: 1.25rem;
+}
+
+h3 {
+  font-size: 1.0625rem;
+}
+
+.intro {
+  margin: 0.5rem 0 1.5rem;
+}
+
+.preview {
+  display: block;
+  width: 100%;
+  max-height: 45vh;
+  object-fit: contain;
+  border-radius: 0.5rem;
+}
+
+.button {
+  display: block;
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.button.secondary {
+  background: transparent;
+  color: var(--accent);
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.button:focus-visible,
+.button:focus-within {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Hidden visually, but still reachable by keyboard and screen readers. */
+.button input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+ul {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dish {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.dish-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dish-top > span {
+  flex-shrink: 0;
+}
+
+.price {
+  font-weight: 600;
+}
+
+.original {
+  margin-bottom: 0.25rem;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.note {
+  margin-top: 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.unclear {
+  color: var(--unclear);
+}
+
+.error {
+  margin-top: 1rem;
+  color: var(--error);
+}
