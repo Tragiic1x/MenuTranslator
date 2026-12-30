@@ -5,15 +5,33 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 
+# The only languages we accept, so nobody can slip other text into the AI prompt.
+# Keep in step with frontend/src/languages.js.
+Language = Literal[
+    "Arabic",
+    "Bengali",
+    "Chinese (Simplified)",
+    "English",
+    "French",
+    "German",
+    "Hindi",
+    "Italian",
+    "Japanese",
+    "Korean",
+    "Portuguese",
+    "Spanish",
+]
+
+
 class Dish(BaseModel):
     original_name: str = Field(
         description="Dish name exactly as printed. If partly unreadable, only the readable part."
     )
-    english_name: str | None = Field(
-        description="English translation, or null if the name is too unclear to translate."
+    translated_name: str | None = Field(
+        description="Name in the requested language, or null if too unclear to translate."
     )
     explanation: str | None = Field(
-        description="One or two plain sentences on what the dish is, or null if unclear."
+        description="One or two plain sentences, in the requested language, on what the dish is. Null if unclear."
     )
     name_unclear: bool = Field(
         description="True if any part of the name is hard to read or the dish is not recognised."

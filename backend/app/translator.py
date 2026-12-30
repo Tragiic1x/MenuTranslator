@@ -3,13 +3,17 @@
 from google import genai
 from google.genai import types
 
-from .schemas import MenuTranslation
+from .schemas import Language, MenuTranslation
 
 TIMEOUT_MS = 60_000
 
-INSTRUCTIONS = """You translate restaurant menus into English for travellers.
+INSTRUCTIONS = """You translate restaurant menus into {language} for travellers.
 List every dish and drink in the photo, in menu order. Skip section headings.
-Explain each one in one or two short, plain sentences.
+Explain each one in {language}, in one or two short, plain sentences.
+Give every dish a natural {language} name that tells a diner what it is, not a
+word-for-word translation. Do this even if the original name is well known: the
+app shows the original too. Only keep a name unchanged if the menu itself is in
+{language}, and still explain the dish.
 Never guess. If a name or price is blurry, cut off or ambiguous, mark it as
 unclear instead of filling in something likely. Do not convert prices.
 Describe the usual dish, and do not claim to know this restaurant's recipe.
@@ -27,7 +31,9 @@ class GeminiTranslator:
             api_key=api_key, http_options=types.HttpOptions(timeout=TIMEOUT_MS)
         )
 
-    async def translate(self, image: bytes, mime_type: str) -> MenuTranslation:
+    async def translate(
+        self, image: bytes, mime_type: str, language: Language
+    ) -> MenuTranslation:
         try:
             response = await self._client.aio.models.generate_content(
                 model=self._model,
@@ -36,7 +42,7 @@ class GeminiTranslator:
                     types.Part.from_bytes(data=image, mime_type=mime_type),
                 ],
                 config=types.GenerateContentConfig(
-                    system_instruction=INSTRUCTIONS,
+                    system_instruction=INSTRUCTIONS.format(language=language),
                     response_mime_type="application/json",
                     response_schema=MenuTranslation,
                 ),

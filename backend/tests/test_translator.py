@@ -26,7 +26,7 @@ def translator_replying(text=None, error=None):
 
 
 def run(translator):
-    return asyncio.run(translator.translate(b"photo", "image/jpeg"))
+    return asyncio.run(translator.translate(b"photo", "image/jpeg", "French"))
 
 
 def test_reply_becomes_a_menu():
@@ -35,6 +35,7 @@ def test_reply_becomes_a_menu():
     assert calls[0]["model"] == "fake-model"
     assert calls[0]["contents"][1].inline_data.data == b"photo"
     assert calls[0]["config"].response_schema is MenuTranslation
+    assert "into French" in calls[0]["config"].system_instruction
 
 
 @pytest.mark.parametrize("text", [None, "", "not json", '{"wrong": 1}'])
@@ -57,7 +58,7 @@ def test_network_failure_is_an_error():
 def test_contradictory_price_is_never_shown(price_text, status, expected):
     dish = Dish(
         original_name="Pizza",
-        english_name="Pizza",
+        translated_name="Pizza",
         explanation="Flatbread with toppings.",
         name_unclear=False,
         price_text=price_text,

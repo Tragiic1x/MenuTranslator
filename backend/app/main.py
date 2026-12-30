@@ -5,11 +5,11 @@ import logging
 from functools import lru_cache
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, Form, HTTPException, UploadFile
 from PIL import Image
 
 from .config import Settings
-from .schemas import MenuTranslation
+from .schemas import Language, MenuTranslation
 from .translator import GeminiTranslator, TranslationError
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
@@ -47,6 +47,7 @@ def health():
 async def translate_menu(
     photo: UploadFile,
     translator: Annotated[GeminiTranslator, Depends(get_translator)],
+    language: Annotated[Language, Form()] = "English",
 ) -> MenuTranslation:
     # Read one byte past the limit: enough to know the file is too big.
     data = await photo.read(MAX_IMAGE_BYTES + 1)
@@ -55,7 +56,7 @@ async def translate_menu(
 
     mime_type = detect_mime_type(data)
     try:
-        return await translator.translate(data, mime_type)
+        return await translator.translate(data, mime_type, language)
     except TranslationError as error:
         logger.error("Translation failed: %s", error)
         raise HTTPException(502, "Could not translate the menu. Please try again.") from error

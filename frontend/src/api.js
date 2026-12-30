@@ -1,7 +1,8 @@
 // Sends the photo to our back end. The browser never sees the Gemini key.
-export async function translateMenu(photo) {
+export async function translateMenu(photo, language) {
   const form = new FormData();
   form.append("photo", photo, "menu.jpg");
+  form.append("language", language.name);
 
   let response;
   try {

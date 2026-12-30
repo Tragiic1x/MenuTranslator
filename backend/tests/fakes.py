@@ -6,7 +6,7 @@ SAMPLE_MENU = MenuTranslation(
     dishes=[
         Dish(
             original_name="Soupe à l'oignon",
-            english_name="Onion soup",
+            translated_name="Onion soup",
             explanation="Slow-cooked onions in broth, usually topped with bread and melted cheese.",
             name_unclear=False,
             price_text="9,50 €",
@@ -14,7 +14,7 @@ SAMPLE_MENU = MenuTranslation(
         ),
         Dish(
             original_name="Confit de canard",
-            english_name="Duck confit",
+            translated_name="Duck confit",
             explanation="Duck leg cooked slowly in its own fat until tender, then crisped.",
             name_unclear=False,
             price_text=None,
@@ -22,7 +22,7 @@ SAMPLE_MENU = MenuTranslation(
         ),
         Dish(
             original_name="Tarte aux…",
-            english_name=None,
+            translated_name=None,
             explanation=None,
             name_unclear=True,
             price_text=None,
@@ -38,8 +38,8 @@ class FakeTranslator:
         self.error = error
         self.calls = []
 
-    async def translate(self, image, mime_type):
-        self.calls.append((image, mime_type))
+    async def translate(self, image, mime_type, language):
+        self.calls.append((image, mime_type, language))
         if self.error:
             raise self.error
         return self.result

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { translateMenu } from "./api.js";
 import DishCard from "./DishCard.jsx";
+import { LANGUAGES, loadLanguage, saveLanguage } from "./languages.js";
 import { shrinkPhoto } from "./shrinkPhoto.js";
 
 export default function App() {
@@ -9,6 +10,7 @@ export default function App() {
   const [status, setStatus] = useState("idle"); // idle | loading | done | error
   const [dishes, setDishes] = useState([]);
   const [error, setError] = useState("");
+  const [language, setLanguage] = useState(loadLanguage);
 
   // Free the old preview's memory when the photo changes.
   useEffect(() => {
@@ -27,10 +29,19 @@ export default function App() {
     setDishes([]);
   }
 
+  function chooseLanguage(event) {
+    const chosen = LANGUAGES.find((option) => option.name === event.target.value);
+    setLanguage(chosen);
+    saveLanguage(chosen);
+    // Old results are in the old language, so offer to translate again.
+    setStatus("idle");
+    setDishes([]);
+  }
+
   async function translate() {
     setStatus("loading");
     try {
-      setDishes(await translateMenu(await shrinkPhoto(photo)));
+      setDishes(await translateMenu(await shrinkPhoto(photo), language));
       setStatus("done");
     } catch (problem) {
       setError(problem.message);
@@ -43,7 +54,18 @@ export default function App() {
   return (
     <main>
       <h1>Menu Translator</h1>
-      <p className="intro">Take a photo of a menu to see each dish in English.</p>
+      <p className="intro">Take a photo of a menu to see each dish translated and explained.</p>
+
+      <label className="language">
+        Translate into
+        <select value={language.name} onChange={chooseLanguage} disabled={loading}>
+          {LANGUAGES.map((option) => (
+            <option key={option.name} value={option.name}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </label>
 
       {previewUrl && <img className="preview" src={previewUrl} alt="Your menu" />}
 
@@ -74,7 +96,7 @@ export default function App() {
         <>
           <ul>
             {dishes.map((dish, index) => (
-              <DishCard key={index} dish={dish} />
+              <DishCard key={index} dish={dish} language={language} />
             ))}
           </ul>
           <p className="note">Translated by AI, so it can make mistakes.</p>
