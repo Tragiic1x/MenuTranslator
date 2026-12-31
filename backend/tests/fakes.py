@@ -3,6 +3,7 @@
 from app.schemas import Dish, MenuTranslation
 
 SAMPLE_MENU = MenuTranslation(
+    photo_status="readable",
     dishes=[
         Dish(
             original_name="Soupe à l'oignon",

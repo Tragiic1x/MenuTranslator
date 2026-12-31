@@ -1,4 +1,5 @@
 import io
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -6,7 +7,14 @@ from PIL import Image
 
 from app import main
 from app.main import app, get_translator
-from app.translator import TranslationError
+from app.schemas import MenuTranslation
+from app.translator import (
+    QuotaReached,
+    ServiceBusy,
+    SetupProblem,
+    TookTooLong,
+    TranslationError,
+)
 from tests.fakes import FakeTranslator
 
 
@@ -68,11 +76,38 @@ def test_large_photo_is_rejected(client, fake, monkeypatch):
     assert fake.calls == []
 
 
-def test_ai_failure_gives_a_clean_error(client, fake):
-    fake.error = TranslationError("secret internal detail")
+@pytest.mark.parametrize(
+    "error_type, status_code, words",
+    [
+        (ServiceBusy, 503, "busy"),
+        (QuotaReached, 429, "free limit"),
+        (TookTooLong, 504, "too long"),
+        (SetupProblem, 500, "setup problem"),
+        (TranslationError, 502, "Could not translate"),
+    ],
+)
+def test_each_ai_problem_gets_its_own_message(client, fake, error_type, status_code, words):
+    fake.error = error_type("secret internal detail")
     response = upload(client, make_photo())
-    assert response.status_code == 502
+    assert response.status_code == status_code
+    assert words in response.json()["detail"]
     assert "secret" not in response.text
+
+
+@pytest.mark.parametrize("photo_status", ["unreadable", "not_a_menu"])
+def test_bad_photo_is_reported_not_treated_as_a_crash(client, fake, photo_status):
+    fake.result = MenuTranslation(photo_status=photo_status, dishes=[])
+    response = upload(client, make_photo())
+    assert response.status_code == 200
+    assert response.json() == {"photo_status": photo_status, "dishes": []}
+
+
+def test_missing_key_is_a_setup_problem(monkeypatch):
+    monkeypatch.setattr(main, "Settings", lambda: SimpleNamespace(gemini_api_key=""))
+    get_translator.cache_clear()
+    response = upload(TestClient(app), make_photo())
+    assert response.status_code == 500
+    assert "setup problem" in response.json()["detail"]
 
 
 def test_chosen_language_reaches_the_translator(client, fake):

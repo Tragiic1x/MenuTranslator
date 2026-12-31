@@ -75,4 +75,21 @@ class Dish(BaseModel):
 
 
 class MenuTranslation(BaseModel):
-    dishes: list[Dish]
+    # First on purpose: the AI judges the photo before it lists any dishes.
+    photo_status: Literal["readable", "partly_readable", "unreadable", "not_a_menu"] = Field(
+        description=(
+            "readable: a menu whose dishes can be read, even if a few details are unclear. "
+            "partly_readable: a menu where some dishes are too blurry, dark or cut off to list. "
+            "unreadable: probably a menu, but no dish can be read. "
+            "not_a_menu: the photo does not show a list of food or drinks for sale."
+        )
+    )
+    dishes: list[Dish] = Field(description="Empty if the photo is unreadable or not_a_menu.")
+
+    @model_validator(mode="after")
+    def never_list_dishes_from_a_bad_photo(self):
+        if self.photo_status in ("unreadable", "not_a_menu"):
+            self.dishes = []
+        elif self.photo_status == "partly_readable" and not self.dishes:
+            self.photo_status = "unreadable"
+        return self

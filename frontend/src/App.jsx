@@ -4,12 +4,24 @@ import DishCard from "./DishCard.jsx";
 import { LANGUAGES, loadLanguage, saveLanguage } from "./languages.js";
 import { shrinkPhoto } from "./shrinkPhoto.js";
 
+// Shown instead of the dishes when the photo cannot be used.
+const BAD_PHOTO = {
+  not_a_menu: {
+    title: "This doesn't look like a menu",
+    advice: "Try a photo that shows the dish names.",
+  },
+  unreadable: {
+    title: "The menu is too hard to read",
+    advice: "Hold your phone steady, find more light and move closer.",
+  },
+};
+
 export default function App() {
   const [photo, setPhoto] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [status, setStatus] = useState("idle"); // idle | loading | done | error
-  const [dishes, setDishes] = useState([]);
-  const [error, setError] = useState("");
+  const [menu, setMenu] = useState(null); // the back end's answer
+  const [error, setError] = useState(null); // { message, canRetry }
   const [language, setLanguage] = useState(loadLanguage);
 
   // Free the old preview's memory when the photo changes.
@@ -26,7 +38,6 @@ export default function App() {
     setPhoto(file);
     setPreviewUrl(URL.createObjectURL(file));
     setStatus("idle");
-    setDishes([]);
   }
 
   function chooseLanguage(event) {
@@ -35,21 +46,26 @@ export default function App() {
     saveLanguage(chosen);
     // Old results are in the old language, so offer to translate again.
     setStatus("idle");
-    setDishes([]);
   }
 
   async function translate() {
     setStatus("loading");
     try {
-      setDishes(await translateMenu(await shrinkPhoto(photo), language));
+      setMenu(await translateMenu(await shrinkPhoto(photo), language));
       setStatus("done");
     } catch (problem) {
-      setError(problem.message);
+      setError({ message: problem.message, canRetry: problem.canRetry ?? false });
       setStatus("error");
     }
   }
 
   const loading = status === "loading";
+  const failed = status === "error";
+  const done = status === "done";
+  const dishes = done ? menu.dishes : [];
+  const badPhoto = done ? BAD_PHOTO[menu.photo_status] : null;
+  const showTranslateButton = photo && !done && (!failed || error.canRetry);
+  const buttonText = failed ? "Try again" : "Translate menu";
 
   return (
     <main>
@@ -74,25 +90,36 @@ export default function App() {
         <input type="file" accept="image/*" onChange={choosePhoto} disabled={loading} />
       </label>
 
-      {photo && status !== "done" && (
+      {showTranslateButton && (
         <button className="button" onClick={translate} disabled={loading}>
-          {loading ? "Reading the menu…" : "Translate menu"}
+          {loading ? "Reading the menu…" : buttonText}
         </button>
       )}
 
       <div aria-live="polite">
         {loading && <p className="note">This can take up to a minute.</p>}
-        {status === "error" && <p className="error">{error}</p>}
-        {status === "done" && (
+        {failed && <p className="error">{error.message}</p>}
+        {badPhoto && (
+          <>
+            <h2>{badPhoto.title}</h2>
+            <p>{badPhoto.advice}</p>
+          </>
+        )}
+        {done && !badPhoto && (
           <h2>
             {dishes.length === 0
               ? "No dishes found"
               : `${dishes.length} ${dishes.length === 1 ? "dish" : "dishes"}`}
           </h2>
         )}
+        {done && menu.photo_status === "partly_readable" && (
+          <p className="unclear">
+            Part of this photo was hard to read, so some dishes may be missing.
+          </p>
+        )}
       </div>
 
-      {status === "done" && dishes.length > 0 && (
+      {dishes.length > 0 && (
         <>
           <ul>
             {dishes.map((dish, index) => (
@@ -103,7 +130,7 @@ export default function App() {
         </>
       )}
 
-      {status !== "done" && (
+      {!done && (
         <p className="note">
           Photos are sent to Google Gemini, which may use them to improve its products.
           Only photograph the menu.
