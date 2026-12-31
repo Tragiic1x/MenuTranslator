@@ -1,7 +1,11 @@
+import { ArrowLeft, Camera, CircleAlert, Images, ScanSearch, UtensilsCrossed } from "lucide-react";
 import { useEffect, useState } from "react";
 import { translateMenu } from "./api.js";
 import DishCard from "./DishCard.jsx";
-import { LANGUAGES, loadLanguage, saveLanguage } from "./languages.js";
+import LanguagePicker from "./LanguagePicker.jsx";
+import { loadLanguage, saveLanguage } from "./languages.js";
+import Message from "./Message.jsx";
+import PhotoButton from "./PhotoButton.jsx";
 import { shrinkPhoto } from "./shrinkPhoto.js";
 
 // Shown instead of the dishes when the photo cannot be used.
@@ -15,6 +19,11 @@ const BAD_PHOTO = {
     advice: "Hold your phone steady, find more light and move closer.",
   },
 };
+
+function countDishes(count) {
+  if (count === 0) return "No dishes found";
+  return count === 1 ? "1 dish" : `${count} dishes`;
+}
 
 export default function App() {
   const [photo, setPhoto] = useState(null);
@@ -31,17 +40,21 @@ export default function App() {
     };
   }, [previewUrl]);
 
-  function choosePhoto(event) {
-    const file = event.target.files[0];
-    event.target.value = ""; // lets you pick the same photo again
-    if (!file) return;
+  function choosePhoto(file) {
     setPhoto(file);
     setPreviewUrl(URL.createObjectURL(file));
     setStatus("idle");
+    window.scrollTo(0, 0);
   }
 
-  function chooseLanguage(event) {
-    const chosen = LANGUAGES.find((option) => option.name === event.target.value);
+  function startOver() {
+    setPhoto(null);
+    setPreviewUrl(null);
+    setStatus("idle");
+    window.scrollTo(0, 0);
+  }
+
+  function chooseLanguage(chosen) {
     setLanguage(chosen);
     saveLanguage(chosen);
     // Old results are in the old language, so offer to translate again.
@@ -62,67 +75,92 @@ export default function App() {
   const loading = status === "loading";
   const failed = status === "error";
   const done = status === "done";
-  const dishes = done ? menu.dishes : [];
   const badPhoto = done ? BAD_PHOTO[menu.photo_status] : null;
-  const showTranslateButton = photo && !done && (!failed || error.canRetry);
-  const buttonText = failed ? "Try again" : "Translate menu";
+  const showDishes = done && !badPhoto;
+  const needsNewPhoto = badPhoto || (failed && !error.canRetry);
 
   return (
     <main>
-      <h1>Menu Translator</h1>
-      <p className="intro">Take a photo of a menu to see each dish translated and explained.</p>
+      <header>
+        {photo ? (
+          <button className="pill back" onClick={startOver} disabled={loading}>
+            <ArrowLeft size={18} aria-hidden="true" />
+            New photo
+          </button>
+        ) : (
+          <span className="brand">
+            <UtensilsCrossed size={20} aria-hidden="true" />
+            Menu Translator
+          </span>
+        )}
+        <LanguagePicker language={language} onChange={chooseLanguage} disabled={loading} />
+      </header>
 
-      <label className="language">
-        Translate into
-        <select value={language.name} onChange={chooseLanguage} disabled={loading}>
-          {LANGUAGES.map((option) => (
-            <option key={option.name} value={option.name}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      {previewUrl && <img className="preview" src={previewUrl} alt="Your menu" />}
-
-      <label className={`button ${photo ? "secondary" : ""}`} aria-disabled={loading}>
-        {photo ? "Choose a different photo" : "Take or choose a photo"}
-        <input type="file" accept="image/*" onChange={choosePhoto} disabled={loading} />
-      </label>
-
-      {showTranslateButton && (
-        <button className="button" onClick={translate} disabled={loading}>
-          {loading ? "Reading the menu…" : buttonText}
-        </button>
+      {!photo && (
+        <>
+          <h1>What's on the menu?</h1>
+          <p className="intro">Take a photo to see each dish translated and explained.</p>
+          <PhotoButton camera className="scan" onPhoto={choosePhoto}>
+            <span className="scan-icon">
+              <Camera size={36} aria-hidden="true" />
+            </span>
+            <span className="button primary">Take a photo</span>
+          </PhotoButton>
+          <PhotoButton className="button secondary" onPhoto={choosePhoto}>
+            <Images size={20} aria-hidden="true" />
+            Choose from gallery
+          </PhotoButton>
+        </>
       )}
 
+      {photo && (
+        <div className={`photo ${done ? "small" : ""} ${loading ? "reading" : ""}`}>
+          <img src={previewUrl} alt="Your menu" />
+        </div>
+      )}
+
+      {/* Screen readers announce whatever changes in here. */}
       <div aria-live="polite">
-        {loading && <p className="note">This can take up to a minute.</p>}
-        {failed && <p className="error">{error.message}</p>}
+        {loading && (
+          <div className="loading">
+            <h1>Reading the menu…</h1>
+            <p className="intro">This can take up to a minute.</p>
+          </div>
+        )}
+        {failed && (
+          <Message icon={CircleAlert} title="That didn't work">
+            {error.message}
+          </Message>
+        )}
         {badPhoto && (
-          <>
-            <h2>{badPhoto.title}</h2>
-            <p>{badPhoto.advice}</p>
-          </>
+          <Message icon={ScanSearch} title={badPhoto.title}>
+            {badPhoto.advice}
+          </Message>
         )}
-        {done && !badPhoto && (
-          <h2>
-            {dishes.length === 0
-              ? "No dishes found"
-              : `${dishes.length} ${dishes.length === 1 ? "dish" : "dishes"}`}
-          </h2>
-        )}
-        {done && menu.photo_status === "partly_readable" && (
-          <p className="unclear">
+        {showDishes && <h1>{countDishes(menu.dishes.length)}</h1>}
+        {showDishes && menu.photo_status === "partly_readable" && (
+          <p className="notice">
             Part of this photo was hard to read, so some dishes may be missing.
           </p>
         )}
       </div>
 
-      {dishes.length > 0 && (
+      {photo && !loading && !done && !needsNewPhoto && (
+        <button className="button primary" onClick={translate}>
+          {failed ? "Try again" : "Translate menu"}
+        </button>
+      )}
+
+      {needsNewPhoto && (
+        <button className="button primary" onClick={startOver}>
+          Use another photo
+        </button>
+      )}
+
+      {showDishes && menu.dishes.length > 0 && (
         <>
           <ul>
-            {dishes.map((dish, index) => (
+            {menu.dishes.map((dish, index) => (
               <DishCard key={index} dish={dish} language={language} />
             ))}
           </ul>
@@ -130,7 +168,7 @@ export default function App() {
         </>
       )}
 
-      {!done && (
+      {!done && !loading && (
         <p className="note">
           Photos are sent to Google Gemini, which may use them to improve its products.
           Only photograph the menu.
